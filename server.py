@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import smtplib
 import sqlite3
 import threading
 import time
@@ -8,6 +9,7 @@ import unicodedata
 import urllib.request
 import zipfile
 from datetime import date, datetime
+from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -22,6 +24,7 @@ ANCHOR_DATE = date(2026, 5, 1)
 PERIOD_MONTHS = 6
 AMOUNT_FIX_FLAG = "amounts_divided_by_10_20260601"
 AMOUNT_FIX_V2_FLAG = "seed_amounts_normalized_20260601_v2"
+WARNING_RATIO = 0.75
 
 
 def parse_purchase_date(value):
@@ -104,6 +107,18 @@ def init_db():
                 amount REAL NOT NULL,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS limit_notifications (
+                dni TEXT NOT NULL,
+                period_start TEXT NOT NULL,
+                level TEXT NOT NULL,
+                email TEXT NOT NULL,
+                sent_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (dni, period_start, level)
             )
             """
         )
@@ -350,6 +365,119 @@ def summaries(current_only=True):
     return sorted(result, key=lambda x: (x["exceeds_limit"], x["total"]), reverse=True)
 
 
+def smtp_settings():
+    settings = {
+        "host": os.environ.get("SMTP_HOST", "smtp.office365.com").strip(),
+        "port": int(os.environ.get("SMTP_PORT", "587") or 587),
+        "user": os.environ.get("SMTP_USER", "").strip(),
+        "password": os.environ.get("SMTP_PASSWORD", ""),
+        "sender": os.environ.get("SMTP_FROM", "").strip() or os.environ.get("SMTP_USER", "").strip(),
+        "cc": [item.strip() for item in os.environ.get("NOTIFY_CC", "").split(",") if item.strip()],
+    }
+    settings["enabled"] = bool(settings["host"] and settings["user"] and settings["password"])
+    return settings
+
+
+def limit_email_text(level, name, total, start, end):
+    period = f"{format_display_date(start)} al {format_display_date(end)}"
+    available = LIMIT_AMOUNT - total
+    if level == "exceeded":
+        subject = "Superaste el cupo de compras del semestre"
+        intro = f"Te informamos que superaste el cupo de compras del período {period}."
+        detail = f"Excedente: {telegram_amount(-available)}"
+    else:
+        subject = "Estás cerca del cupo de compras del semestre"
+        intro = f"Te avisamos que ya usaste el {round(total / LIMIT_AMOUNT * 100)}% del cupo de compras del período {period}."
+        detail = f"Disponible: {telegram_amount(available)}"
+    body = "\n".join([
+        f"Hola {name},",
+        "",
+        intro,
+        "",
+        f"Cupo del semestre: {telegram_amount(LIMIT_AMOUNT)}",
+        f"Total comprado: {telegram_amount(total)}",
+        detail,
+        "",
+        "Ante cualquier duda, respondé este correo.",
+        "",
+        "Patagonia · Seguimiento interno de compras",
+    ])
+    return subject, body
+
+
+def send_limit_email(settings, to_address, subject, body):
+    message = EmailMessage()
+    message["From"] = settings["sender"]
+    message["To"] = to_address
+    if settings["cc"]:
+        message["Cc"] = ", ".join(settings["cc"])
+    message["Subject"] = subject
+    message.set_content(body)
+    with smtplib.SMTP(settings["host"], settings["port"], timeout=30) as smtp:
+        smtp.starttls()
+        smtp.login(settings["user"], settings["password"])
+        smtp.send_message(message)
+
+
+def check_limit_notifications(dni, purchase_date):
+    """Envía un aviso por mail al llegar al 75% o al superar el cupo, una vez por semestre y nivel."""
+    settings = smtp_settings()
+    if not settings["enabled"]:
+        return
+    start, end = period_for(purchase_date)
+    current_start, _ = period_for(date.today().isoformat())
+    if start != current_start:
+        return
+    with db() as con:
+        rows = con.execute(
+            """
+            SELECT full_name, email, amount FROM purchases
+            WHERE dni = ? AND purchase_date BETWEEN ? AND ?
+            ORDER BY purchase_date DESC, id DESC
+            """,
+            [dni, start, end],
+        ).fetchall()
+        if not rows:
+            return
+        total = round(sum(float(row["amount"]) for row in rows), 2)
+        if total > LIMIT_AMOUNT:
+            level = "exceeded"
+        elif total >= LIMIT_AMOUNT * WARNING_RATIO:
+            level = "warning"
+        else:
+            return
+        already = con.execute(
+            "SELECT 1 FROM limit_notifications WHERE dni = ? AND period_start = ? AND level = ?",
+            [dni, start, level],
+        ).fetchone()
+        if already:
+            return
+        name, email = rows[0]["full_name"], rows[0]["email"]
+        subject, body = limit_email_text(level, name, total, start, end)
+        try:
+            send_limit_email(settings, email, subject, body)
+        except Exception as exc:
+            print(f"No se pudo enviar el aviso de cupo a {email}: {exc}")
+            return
+        levels = ["warning", "exceeded"] if level == "exceeded" else ["warning"]
+        for item in levels:
+            con.execute(
+                "INSERT OR IGNORE INTO limit_notifications (dni, period_start, level, email) VALUES (?, ?, ?, ?)",
+                [dni, start, item, email],
+            )
+        con.commit()
+        print(f"Aviso de cupo ({level}) enviado a {email}.")
+
+
+def notify_in_background(dni, purchase_date):
+    def run():
+        try:
+            check_limit_notifications(dni, purchase_date)
+        except Exception as exc:
+            print(f"Error revisando avisos de cupo: {exc}")
+    threading.Thread(target=run, daemon=True).start()
+
+
 def employee_directory():
     latest = {}
     for row in reversed(purchase_query()):
@@ -429,7 +557,10 @@ def build_backup_xlsx(period_start=None, period_end=None, dni=None):
             f'{format_display_date(row["period_start"])} al {format_display_date(row["period_end"])}',
             summary["total"],
             summary["available"],
-            "Excedido" if summary["exceeds_limit"] else "Dentro del cupo",
+            (
+                f'{"Excedido" if summary["exceeds_limit"] else "Dentro del cupo"} '
+                f'({format_display_date(row["period_start"])} al {format_display_date(row["period_end"])})'
+            ),
         ]
         cells = []
         for col_idx, value in enumerate(values, 1):
@@ -458,7 +589,7 @@ def build_backup_xlsx(period_start=None, period_end=None, dni=None):
     <col min="7" max="7" width="24" customWidth="1"/>
     <col min="8" max="8" width="24" customWidth="1"/>
     <col min="9" max="10" width="22" customWidth="1"/>
-    <col min="11" max="11" width="18" customWidth="1"/>
+    <col min="11" max="11" width="42" customWidth="1"/>
   </cols>
   <sheetData>{''.join(sheet_rows)}</sheetData>
   <autoFilter ref="A1:K{last_row}"/>
@@ -806,6 +937,7 @@ class Handler(BaseHTTPRequestHandler):
                 new_id = insert_purchase(con, row)
                 saved = row_to_dict(con.execute("SELECT * FROM purchases WHERE id = ?", [new_id]).fetchone())
             self.send_json({"purchase": saved, "limit_check": check}, 201)
+            notify_in_background(row["dni"], row["purchase_date"])
         except ValueError as exc:
             self.send_json({"error": str(exc)}, 400)
 
@@ -842,6 +974,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "Registro no encontrado."}, 404)
                 return
             self.send_json({"purchase": row_to_dict(saved), "limit_check": check})
+            notify_in_background(row["dni"], row["purchase_date"])
         except ValueError as exc:
             self.send_json({"error": str(exc)}, 400)
 
@@ -882,6 +1015,10 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     init_db()
     start_telegram_bot()
+    if smtp_settings()["enabled"]:
+        print("Avisos de cupo por mail activados.")
+    else:
+        print("Avisos de cupo por mail desactivados: configura SMTP_USER y SMTP_PASSWORD para activarlos.")
     port = int(os.environ.get("PORT", "7070"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print(f"Seguimiento descuento escuchando en http://0.0.0.0:{port}")

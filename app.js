@@ -218,6 +218,8 @@ function populateExportPeriods(anchorValue, currentStartValue) {
     option.textContent = period.label;
     exportPeriod.append(option);
   });
+  const currentValue = periods.length ? periods[0].value : "all";
+  exportPeriod.value = currentValue;
 }
 
 function populateExportPeople(employees) {
