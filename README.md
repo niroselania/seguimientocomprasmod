@@ -30,7 +30,7 @@ Al guardar o editar una compra del semestre vigente, el sistema revisa el total 
 
 Cada aviso se envía una sola vez por persona, nivel y semestre, al mail de su compra más reciente, con copia a `NOTIFY_CC` (por defecto `Albertina.Feeney@patagonia.com`). Si el envío falla, la compra se guarda igual y el error queda en el registro del contenedor.
 
-Para activarlo en Portainer, configura `SMTP_USER` (casilla de Microsoft 365 que envía), `SMTP_PASSWORD` y, si corresponde, `SMTP_FROM`. El servidor por defecto es `smtp.office365.com`, puerto `587`. La casilla debe tener habilitado el envío SMTP autenticado (SMTP AUTH) en Microsoft 365. Guarda la contraseña como secreto.
+Para activarlo en Portainer, configura `SMTP_USER` (casilla de Microsoft 365 que envía), `SMTP_PASSWORD` y, si corresponde, `SMTP_FROM`. El servidor por defecto es `smtp.office365.com`, puerto `587`. Si la conexión por el 587 se corta, se puede usar el puerto `465` (conexión cifrada directa), por ejemplo `smtp.gmail.com` con `SMTP_PORT=465`. La casilla debe tener habilitado el envío SMTP autenticado (SMTP AUTH) en Microsoft 365. Guarda la contraseña como secreto.
 
 ## Portainer
 

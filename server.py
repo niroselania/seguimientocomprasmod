@@ -414,6 +414,11 @@ def send_limit_email(settings, to_address, subject, body):
         message["Cc"] = ", ".join(settings["cc"])
     message["Subject"] = subject
     message.set_content(body)
+    if settings["port"] == 465:
+        with smtplib.SMTP_SSL(settings["host"], settings["port"], timeout=30) as smtp:
+            smtp.login(settings["user"], settings["password"])
+            smtp.send_message(message)
+        return
     with smtplib.SMTP(settings["host"], settings["port"], timeout=30) as smtp:
         smtp.starttls()
         smtp.login(settings["user"], settings["password"])
