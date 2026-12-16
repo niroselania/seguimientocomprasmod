@@ -388,10 +388,13 @@ def limit_email_text(level, name, total, start, end):
         detail = f"Excedente: {telegram_amount(-available)}"
     else:
         subject = "Estás cerca del cupo de compras del semestre"
-        intro = f"Te avisamos que ya usaste el {round(total / LIMIT_AMOUNT * 100)}% del cupo de compras del período {period}."
+        intro = (
+            f"Te informamos que ya usaste el {round(total / LIMIT_AMOUNT * 100)}% del cupo de compras del período {period}. "
+            f"Te quedan {telegram_amount(available)} disponibles hasta el {format_display_date(end)}."
+        )
         detail = f"Disponible: {telegram_amount(available)}"
     body = "\n".join([
-        f"Hola {name},",
+        f"Hola {name.strip().upper()},",
         "",
         intro,
         "",
@@ -399,7 +402,7 @@ def limit_email_text(level, name, total, start, end):
         f"Total comprado: {telegram_amount(total)}",
         detail,
         "",
-        "Ante cualquier duda, respondé este correo.",
+        "Ante cualquier duda, comunicate con RRHH",
         "",
         "Patagonia · Seguimiento interno de compras",
     ])
