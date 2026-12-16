@@ -52,8 +52,6 @@
             <a class="primary-button heading-action" href="#purchasePanel"><span>＋</span> Nueva compra</a>
           </section>
 
-          <div class="overview-layout">
-          <div class="overview-main">
           <section class="metric-grid" aria-label="Resumen del período">
             <article class="metric-card">
               <div class="metric-top"><span class="metric-label">Cupo por persona</span><span class="metric-icon cyan">◉</span></div>
@@ -76,6 +74,18 @@
               <small id="metricPeriodHint">Renovación semestral</small>
             </article>
           </section>
+
+          <aside class="status-panel surface" id="statusPanel" aria-labelledby="statusTitle">
+            <div class="status-head">
+              <div><h2 id="statusTitle">Estado del cupo</h2><p>Período vigente · de mayor a menor consumo</p></div>
+              <div class="status-legend" aria-label="Referencias">
+              <span><i class="light red"></i>Superado <b id="countRed">0</b></span>
+              <span><i class="light orange"></i>75% o más <b id="countOrange">0</b></span>
+              <span><i class="light green"></i>OK <b id="countGreen">0</b></span>
+              </div>
+            </div>
+            <ul class="status-list" id="statusList"><li class="status-empty">Cargando…</li></ul>
+          </aside>
 
           <section class="entry-panel surface" id="purchasePanel">
             <div class="section-heading">
@@ -100,20 +110,6 @@
             </form>
             <aside id="warningBox" class="warning" hidden></aside>
           </section>
-          </div>
-
-          <aside class="status-panel surface" id="statusPanel" aria-labelledby="statusTitle">
-            <div class="status-head">
-              <div><h2 id="statusTitle">Estado del cupo</h2><p>Período vigente · de mayor a menor consumo</p></div>
-            </div>
-            <div class="status-legend" aria-label="Referencias">
-              <span><i class="light red"></i>Superado <b id="countRed">0</b></span>
-              <span><i class="light orange"></i>75% o más <b id="countOrange">0</b></span>
-              <span><i class="light green"></i>OK <b id="countGreen">0</b></span>
-            </div>
-            <ul class="status-list" id="statusList"><li class="status-empty">Cargando…</li></ul>
-          </aside>
-          </div>
 
           <section class="records-section" id="recordsPanel">
             <div class="records-heading">

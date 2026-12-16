@@ -135,7 +135,7 @@ function renderStatusPanel(summaries) {
   }
   const labels = { red: "Cupo superado", orange: "Cerca del cupo", green: "Sin problema" };
   listEl.innerHTML = items.map((item) => `
-    <li class="status-item" title="${escapeHTML(item.full_name)} · ${labels[item.level]}">
+    <li class="status-item ${item.level}" title="${escapeHTML(item.full_name)} · ${labels[item.level]}">
       <i class="light ${item.level}" aria-label="${labels[item.level]}"></i>
       <span class="status-name">${escapeHTML(item.full_name)}<small>${pesos.format(item.total)}</small></span>
       <span class="status-pct ${item.level}">${Math.round(item.ratio * 100)}%</span>

@@ -138,26 +138,26 @@ input[readonly] { color: #a8b5c8; background: #151e2e; }
 .warning.danger { border-color: rgba(255,123,133,.42); color: #ff9da5; background: var(--red-bg); }
 
 /* Semáforo de cupo */
-.overview-layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; align-items: start; margin-top: 24px; }
-.overview-main .metric-grid { margin-top: 0; }
-.status-panel { position: sticky; top: 82px; display: flex; flex-direction: column; max-height: calc(100vh - 100px); padding: 17px 16px 10px; }
+.status-panel { margin: 0 0 21px; padding: 15px 16px 12px; }
+.status-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; margin-bottom: 12px; }
 .status-head p { margin: 4px 0 0; color: var(--muted); font-size: 10px; }
-.status-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 13px 0 8px; padding-bottom: 11px; border-bottom: 1px solid var(--line-soft); color: var(--muted); font-size: 10px; }
+.status-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 10px; }
 .status-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .status-legend b { color: var(--text); font-weight: 700; }
 .light { display: inline-block; width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; }
 .light.red { background: var(--red); }
 .light.orange { background: var(--orange); }
 .light.green { background: var(--green); }
-.status-list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.status-item { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line-soft); }
-.status-item:last-child { border-bottom: 0; }
+.status-list { display: flex; gap: 8px; margin: 0; padding: 0 0 8px; overflow-x: auto; list-style: none; scroll-snap-type: x proximity; }
+.status-item { display: flex; align-items: center; gap: 9px; flex: 0 0 190px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-raised); scroll-snap-align: start; }
+.status-item.red { border-color: rgba(255,123,133,.4); }
+.status-item.orange { border-color: rgba(255,169,77,.4); }
 .status-name { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .status-name small { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; font-weight: 400; }
 .status-pct { color: var(--muted); font-size: 10px; font-weight: 700; }
 .status-pct.red { color: var(--red); }
 .status-pct.orange { color: var(--orange); }
-.status-empty { padding: 14px 4px; color: var(--muted); font-size: 11px; }
+.status-empty { padding: 6px 2px; color: var(--muted); font-size: 11px; }
 
 .records-section { margin-top: 31px; }
 .records-heading { margin-bottom: 14px; }
@@ -246,8 +246,6 @@ td.amount { color: #8be0c1; font-weight: 700; white-space: nowrap; }
 :root[data-theme="light"] .theme-notice-icon { background: rgba(22,141,145,.1); }
 
 @media (max-width: 1200px) {
-  .overview-layout { grid-template-columns: minmax(0, 1fr); }
-  .status-panel { position: static; max-height: 360px; }
   .sidebar { width: 215px; }
   .workspace { margin-left: 215px; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
