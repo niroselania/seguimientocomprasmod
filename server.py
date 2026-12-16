@@ -3,6 +3,7 @@ import json
 import os
 import smtplib
 import sqlite3
+import sys
 import threading
 import time
 import unicodedata
@@ -926,6 +927,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"error": "No encontrado."}, 404)
 
     def do_POST(self):
+        if self.path == "/api/test-email":
+            self.handle_test_email()
+            return
         if self.path != "/api/purchases":
             self.send_json({"error": "No encontrado."}, 404)
             return
@@ -940,6 +944,43 @@ class Handler(BaseHTTPRequestHandler):
             notify_in_background(row["dni"], row["purchase_date"])
         except ValueError as exc:
             self.send_json({"error": str(exc)}, 400)
+
+    def handle_test_email(self):
+        settings = smtp_settings()
+        missing = [name for name, key in (("SMTP_USER", "user"), ("SMTP_PASSWORD", "password")) if not settings[key]]
+        if missing:
+            self.send_json({"ok": False, "error": f"Los avisos por mail están desactivados. Falta configurar: {', '.join(missing)}."}, 400)
+            return
+        try:
+            to_address = str(self.read_json().get("to", "")).strip()
+        except (ValueError, json.JSONDecodeError):
+            to_address = ""
+        if "@" not in to_address:
+            self.send_json({"ok": False, "error": "Indicá un mail válido para la prueba."}, 400)
+            return
+        body = "\n".join([
+            "Este es un mail de prueba del seguimiento de compras.",
+            "",
+            "Si lo recibiste, los avisos de cupo están bien configurados.",
+            "",
+            f"Servidor: {settings['host']}:{settings['port']}",
+            f"Remitente: {settings['sender']}",
+        ])
+        try:
+            send_limit_email(settings, to_address, "Prueba de avisos de cupo", body)
+        except smtplib.SMTPAuthenticationError:
+            message = "El servidor de correo rechazó el usuario o la contraseña. En Gmail hay que usar una contraseña de aplicación."
+            print(f"Prueba de mail fallida: {message}")
+            self.send_json({"ok": False, "error": message}, 502)
+            return
+        except Exception as exc:
+            message = f"No se pudo enviar ({settings['host']}:{settings['port']}): {exc}"
+            print(f"Prueba de mail fallida: {message}")
+            self.send_json({"ok": False, "error": message}, 502)
+            return
+        print(f"Prueba de mail enviada a {to_address}.")
+        cc = f" con copia a {', '.join(settings['cc'])}" if settings["cc"] else ""
+        self.send_json({"ok": True, "message": f"Mail de prueba enviado a {to_address}{cc}. Revisá también Spam."})
 
     def do_PUT(self):
         if not self.path.startswith("/api/purchases/"):
@@ -1013,6 +1054,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except AttributeError:
+        pass
     init_db()
     start_telegram_bot()
     if smtp_settings()["enabled"]:

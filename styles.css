@@ -157,6 +157,7 @@ input[readonly] { color: #a8b5c8; background: #151e2e; }
 .status-pct { color: var(--muted); font-size: 10px; font-weight: 700; }
 .status-pct.red { color: var(--red); }
 .status-pct.orange { color: var(--orange); }
+.status-test-button { min-height: 30px; margin-left: auto; padding: 0 11px; font-size: 10px; }
 .status-empty { padding: 6px 2px; color: var(--muted); font-size: 11px; }
 
 .records-section { margin-top: 31px; }

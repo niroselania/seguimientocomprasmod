@@ -255,6 +255,17 @@ form.addEventListener("submit", async (event) => {
 });
 
 cancelButton.addEventListener("click", resetForm);
+
+document.querySelector("#testEmailButton").addEventListener("click", async () => {
+  const to = prompt("¿A qué mail querés enviar la prueba?");
+  if (!to) return;
+  try {
+    const result = await api("/api/test-email", { method: "POST", body: JSON.stringify({ to: to.trim() }) });
+    alert(result.message);
+  } catch (error) {
+    alert(`No se envió el mail de prueba.\n\n${error.message}`);
+  }
+});
 searchEl.addEventListener("input", () => loadPurchases());
 exportPeriod.addEventListener("change", updateExportLink);
 exportPerson.addEventListener("change", updateExportLink);
